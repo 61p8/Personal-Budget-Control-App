@@ -1,0 +1,1962 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="theme-color" content="#0A0E1A" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Budget" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<title>Budget Control</title>
+<style>
+  :root {
+    --bg: #0A0E1A;
+    --surface: #131826;
+    --surface-2: #1C2436;
+    --surface-3: #252D40;
+    --border: #2A3349;
+    --text: #E8ECF5;
+    --text-muted: #7B8499;
+    --text-dim: #4A5266;
+    --accent: #6BB4FF;
+    --accent-dim: #3D6B99;
+    --positive: #4ADE80;
+    --negative: #F87171;
+    --warning: #FBBF24;
+    --safe-top: env(safe-area-inset-top);
+    --safe-bottom: env(safe-area-inset-bottom);
+    --tab-h: 64px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
+      "IBM Plex Sans Thai", "Sarabun", system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none;
+  }
+  button, input, select, textarea {
+    font-family: inherit;
+    color: inherit;
+    background: none;
+    border: none;
+    font-size: inherit;
+  }
+  button { cursor: pointer; }
+  .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+  .mono { font-family: "SF Mono", Menlo, Monaco, Consolas, monospace; }
+
+  #app { height: 100dvh; display: flex; flex-direction: column; }
+
+  /* ---------- Lock Screen ---------- */
+  .lock {
+    position: fixed; inset: 0;
+    background: var(--bg);
+    z-index: 1000;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 40px 24px;
+    padding-top: calc(40px + var(--safe-top));
+    padding-bottom: calc(40px + var(--safe-bottom));
+  }
+  .lock-logo {
+    width: 64px; height: 64px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-dim));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 32px; font-weight: 700; color: white;
+    margin-bottom: 24px;
+    box-shadow: 0 12px 32px rgba(107, 180, 255, 0.25);
+  }
+  .lock-title { font-size: 22px; font-weight: 600; margin-bottom: 8px; letter-spacing: -0.3px; }
+  .lock-subtitle { color: var(--text-muted); font-size: 14px; margin-bottom: 36px; }
+  .pin-dots { display: flex; gap: 16px; margin-bottom: 40px; }
+  .pin-dot {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--surface-3);
+    transition: all 0.15s ease;
+  }
+  .pin-dot.filled { background: var(--accent); transform: scale(1.05); }
+  .pin-dot.error { background: var(--negative); animation: shake 0.4s; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+  }
+  .pin-keypad { display: grid; grid-template-columns: repeat(3, 72px); gap: 16px; }
+  .pin-key {
+    width: 72px; height: 72px;
+    border-radius: 50%;
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 26px;
+    font-weight: 400;
+    transition: background 0.1s ease, transform 0.1s ease;
+  }
+  .pin-key:active { background: var(--surface-3); transform: scale(0.95); }
+  .pin-key.action { background: transparent; font-size: 14px; color: var(--text-muted); }
+  .pin-key.action:active { background: var(--surface-2); }
+  .pin-error-msg { color: var(--negative); font-size: 13px; height: 16px; margin-bottom: 16px; }
+
+  /* ---------- Header ---------- */
+  .header {
+    padding: calc(var(--safe-top) + 12px) 20px 12px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .header-title { font-size: 22px; font-weight: 600; letter-spacing: -0.4px; }
+  .header-sub { color: var(--text-muted); font-size: 12px; margin-top: 2px; }
+  .header-action {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: var(--surface-2);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text);
+  }
+  .header-action svg { width: 18px; height: 18px; }
+
+  /* ---------- Main content scroll ---------- */
+  .scroll {
+    flex: 1; overflow-y: auto;
+    padding-bottom: calc(var(--tab-h) + var(--safe-bottom) + 16px);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* ---------- Cards ---------- */
+  .section { padding: 16px 20px 0; }
+  .section-title {
+    font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 1.2px;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+    padding: 0 4px;
+  }
+  .card {
+    background: var(--surface);
+    border-radius: 16px;
+    padding: 18px;
+    border: 1px solid var(--border);
+  }
+  .card + .card { margin-top: 10px; }
+
+  /* ---------- Stat Card (Home) ---------- */
+  .stat-hero {
+    background: linear-gradient(160deg, var(--surface-2) 0%, var(--surface) 100%);
+    border-radius: 20px;
+    padding: 22px;
+    border: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+  .stat-hero::before {
+    content: '';
+    position: absolute; top: -50%; right: -30%;
+    width: 200px; height: 200px;
+    background: radial-gradient(circle, rgba(107,180,255,0.08), transparent 70%);
+    pointer-events: none;
+  }
+  .stat-label { color: var(--text-muted); font-size: 12px; margin-bottom: 6px; }
+  .stat-value { font-size: 32px; font-weight: 600; letter-spacing: -0.8px; }
+  .stat-value.positive { color: var(--positive); }
+  .stat-value.negative { color: var(--negative); }
+  .stat-value-sub { font-size: 14px; color: var(--text-muted); margin-top: 4px; }
+
+  .stat-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .stat-mini {
+    background: var(--surface);
+    border-radius: 14px;
+    padding: 14px;
+    border: 1px solid var(--border);
+  }
+  .stat-mini .stat-label { font-size: 11px; }
+  .stat-mini .stat-value { font-size: 18px; }
+
+  /* ---------- Progress Bar ---------- */
+  .progress {
+    height: 6px;
+    background: var(--surface-3);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 14px;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #8FC9FF);
+    border-radius: 999px;
+    transition: width 0.4s ease;
+  }
+  .progress-fill.over { background: linear-gradient(90deg, var(--negative), #FCA5A5); }
+
+  /* ---------- List rows ---------- */
+  .row {
+    display: flex; align-items: center;
+    padding: 14px 18px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .row:first-child { border-top-left-radius: 16px; border-top-right-radius: 16px; }
+  .row:last-child { border-bottom: none; border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; }
+  .row:active { background: var(--surface-2); }
+
+  .row-icon {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 600;
+    flex-shrink: 0;
+    margin-right: 12px;
+  }
+  .row-body { flex: 1; min-width: 0; }
+  .row-title { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .row-amount { text-align: right; flex-shrink: 0; margin-left: 12px; }
+  .row-amount-main { font-size: 15px; font-weight: 500; }
+  .row-amount-main.positive { color: var(--positive); }
+  .row-amount-main.negative { color: var(--negative); }
+  .row-amount-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  .group {
+    background: var(--surface);
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .group + .group { margin-top: 10px; }
+
+  /* ---------- Category color tags ---------- */
+  .cat-A { background: rgba(167, 139, 250, 0.15); color: #C4B5FD; }
+  .cat-I { background: rgba(74, 222, 128, 0.15); color: #86EFAC; }
+  .cat-T { background: rgba(248, 113, 113, 0.15); color: #FCA5A5; }
+  .cat-M { background: rgba(251, 146, 60, 0.15); color: #FDBA74; }
+  .cat-PM { background: rgba(251, 191, 36, 0.15); color: #FCD34D; }
+  .cat-E { background: rgba(244, 114, 182, 0.15); color: #F9A8D4; }
+  .cat-D { background: rgba(94, 234, 212, 0.15); color: #5EEAD4; }
+  .cat-B { background: rgba(192, 132, 252, 0.15); color: #D8B4FE; }
+  .cat-Tr { background: rgba(125, 211, 252, 0.15); color: #7DD3FC; }
+  .cat-R { background: rgba(252, 211, 77, 0.15); color: #FDE68A; }
+  .cat-In { background: rgba(248, 113, 113, 0.15); color: #FCA5A5; }
+  .cat-P { background: rgba(107, 180, 255, 0.15); color: #93C5FD; }
+
+  /* ---------- Tab Bar ---------- */
+  .tabbar {
+    height: calc(var(--tab-h) + var(--safe-bottom));
+    padding-bottom: var(--safe-bottom);
+    background: rgba(19, 24, 38, 0.9);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    position: fixed; bottom: 0; left: 0; right: 0;
+    z-index: 50;
+  }
+  .tab {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px;
+    color: var(--text-dim);
+    transition: color 0.15s ease;
+    font-size: 10px;
+    padding: 0 4px;
+  }
+  .tab.active { color: var(--accent); }
+  .tab svg { width: 22px; height: 22px; }
+
+  /* ---------- Month Picker ---------- */
+  .month-picker {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .month-nav {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text);
+  }
+  .month-nav:disabled { opacity: 0.3; }
+  .month-label { flex: 1; text-align: center; font-size: 16px; font-weight: 500; }
+  .month-label-sub { display: block; font-size: 11px; color: var(--text-muted); margin-top: 2px; font-weight: 400; }
+
+  /* ---------- Modal / Sheet ---------- */
+  .sheet-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.5);
+    backdrop-filter: blur(4px);
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .sheet-backdrop.open { opacity: 1; pointer-events: auto; }
+  .sheet {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: var(--surface);
+    border-radius: 24px 24px 0 0;
+    z-index: 101;
+    transform: translateY(100%);
+    transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+    max-height: 90dvh;
+    display: flex; flex-direction: column;
+    padding-bottom: var(--safe-bottom);
+  }
+  .sheet.open { transform: translateY(0); }
+  .sheet-handle {
+    width: 36px; height: 4px;
+    background: var(--surface-3);
+    border-radius: 2px;
+    margin: 10px auto 0;
+  }
+  .sheet-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px 8px;
+  }
+  .sheet-title { font-size: 18px; font-weight: 600; letter-spacing: -0.3px; }
+  .sheet-close {
+    color: var(--accent);
+    font-size: 15px;
+    padding: 4px 8px;
+  }
+  .sheet-save { color: var(--accent); font-weight: 600; font-size: 15px; padding: 4px 8px; }
+  .sheet-body { padding: 8px 20px 20px; overflow-y: auto; flex: 1; }
+
+  /* ---------- Form ---------- */
+  .field { margin-bottom: 14px; }
+  .field-label {
+    font-size: 11px; font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase; letter-spacing: 1px;
+    margin-bottom: 6px;
+    padding: 0 4px;
+  }
+  .field-input {
+    width: 100%;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 16px;
+    color: var(--text);
+    transition: border-color 0.15s ease;
+  }
+  .field-input:focus { outline: none; border-color: var(--accent); }
+  .field-input.num { font-variant-numeric: tabular-nums; }
+  textarea.field-input { resize: none; min-height: 60px; }
+
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .seg {
+    display: flex;
+    background: var(--surface-2);
+    border-radius: 10px;
+    padding: 3px;
+    border: 1px solid var(--border);
+  }
+  .seg-opt {
+    flex: 1; text-align: center;
+    padding: 8px 10px;
+    border-radius: 8px;
+    color: var(--text-muted);
+    font-size: 13px; font-weight: 500;
+    transition: all 0.15s ease;
+  }
+  .seg-opt.active { background: var(--surface-3); color: var(--text); }
+
+  .cat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .cat-pick {
+    aspect-ratio: 1.6;
+    border-radius: 10px;
+    background: var(--surface-2);
+    border: 2px solid transparent;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 11px;
+    transition: all 0.15s ease;
+    padding: 6px 4px;
+  }
+  .cat-pick-id { font-size: 14px; font-weight: 700; margin-bottom: 2px; }
+  .cat-pick.selected { border-color: var(--accent); background: var(--surface-3); }
+
+  .switch-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 14px;
+    background: var(--surface-2);
+    border-radius: 12px;
+  }
+  .switch-row .label { font-size: 14px; }
+  .switch-row .desc { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .switch {
+    width: 48px; height: 28px; border-radius: 999px;
+    background: var(--surface-3);
+    position: relative;
+    transition: background 0.2s ease;
+    flex-shrink: 0;
+  }
+  .switch::after {
+    content: '';
+    position: absolute; top: 3px; left: 3px;
+    width: 22px; height: 22px;
+    background: white;
+    border-radius: 50%;
+    transition: transform 0.2s ease;
+  }
+  .switch.on { background: var(--positive); }
+  .switch.on::after { transform: translateX(20px); }
+
+  .btn {
+    width: 100%;
+    background: var(--accent);
+    color: #0A0E1A;
+    border-radius: 12px;
+    padding: 14px;
+    font-size: 16px;
+    font-weight: 600;
+    transition: opacity 0.15s ease;
+  }
+  .btn:active { opacity: 0.8; }
+  .btn.secondary { background: var(--surface-2); color: var(--text); }
+  .btn.danger { background: rgba(248, 113, 113, 0.15); color: var(--negative); }
+
+  /* ---------- Year View Table ---------- */
+  .year-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 0 -20px;
+    padding: 0 20px;
+  }
+  .year-table {
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .year-table th, .year-table td {
+    padding: 8px 6px;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .year-table th {
+    font-weight: 500;
+    color: var(--text-muted);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    position: sticky; top: 0;
+    background: var(--bg);
+    z-index: 1;
+  }
+  .year-table td.item-name {
+    text-align: left; font-weight: 500;
+    position: sticky; left: 0;
+    background: var(--bg);
+    min-width: 110px;
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .year-table th:first-child {
+    text-align: left;
+    position: sticky; left: 0;
+    z-index: 2;
+  }
+  .year-table tr.total td { border-top: 1px solid var(--border); padding-top: 12px; font-weight: 600; }
+  .year-table .pos { color: var(--positive); }
+  .year-table .neg { color: var(--negative); }
+  .year-table .dim { color: var(--text-dim); }
+
+  /* ---------- FAB ---------- */
+  .fab {
+    position: fixed;
+    right: 20px;
+    bottom: calc(var(--tab-h) + var(--safe-bottom) + 20px);
+    width: 56px; height: 56px;
+    border-radius: 18px;
+    background: var(--accent);
+    color: #0A0E1A;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 24px rgba(107, 180, 255, 0.3);
+    z-index: 40;
+  }
+  .fab svg { width: 24px; height: 24px; }
+
+  /* ---------- Toast ---------- */
+  .toast {
+    position: fixed;
+    top: calc(var(--safe-top) + 20px);
+    left: 50%;
+    transform: translateX(-50%) translateY(-120%);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 16px;
+    font-size: 14px;
+    z-index: 200;
+    transition: transform 0.3s ease;
+    max-width: calc(100% - 40px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.error { border-color: var(--negative); }
+  .toast.success { border-color: var(--positive); }
+
+  /* ---------- Empty state ---------- */
+  .empty {
+    text-align: center;
+    padding: 60px 24px;
+    color: var(--text-muted);
+  }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; opacity: 0.5; }
+  .empty-title { font-size: 15px; font-weight: 500; color: var(--text); margin-bottom: 6px; }
+  .empty-text { font-size: 13px; }
+
+  /* ---------- Saving plan grid ---------- */
+  .saving-grid { display: grid; gap: 8px; }
+  .saving-card {
+    background: var(--surface-2);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .saving-card .label { font-size: 13px; color: var(--text-muted); }
+  .saving-card .amount { font-size: 18px; font-weight: 600; }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="app" class="hidden"></div>
+
+<!-- Lock screen -->
+<div id="lockScreen" class="lock hidden">
+  <div class="lock-logo">฿</div>
+  <div class="lock-title" id="lockTitle">Enter PIN</div>
+  <div class="lock-subtitle" id="lockSubtitle">Budget Control</div>
+  <div class="pin-dots" id="pinDots"></div>
+  <div class="pin-error-msg" id="pinError"></div>
+  <div class="pin-keypad" id="pinKeypad"></div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast"></div>
+
+<!-- Sheet (modal) -->
+<div id="sheetBackdrop" class="sheet-backdrop"></div>
+<div id="sheet" class="sheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-header">
+    <button class="sheet-close" id="sheetClose">Cancel</button>
+    <div class="sheet-title" id="sheetTitle">Title</div>
+    <button class="sheet-save" id="sheetSave">Save</button>
+  </div>
+  <div class="sheet-body" id="sheetBody"></div>
+</div>
+
+<script>
+/* ============================================================
+   Budget Control PWA
+   - IndexedDB storage
+   - Hash routing
+   - Offline-capable
+============================================================ */
+
+const CATEGORIES = [
+  { id: 'A',  name: 'Asset',           description: 'Home, car' },
+  { id: 'I',  name: 'Investing',       description: 'Funds, stock' },
+  { id: 'T',  name: 'Tax',             description: 'Taxes' },
+  { id: 'M',  name: 'Maintenance',     description: 'Car, home' },
+  { id: 'PM', name: 'Prevention Mtn.', description: 'Car check up' },
+  { id: 'E',  name: 'Entertainment',   description: 'Netflix, streaming' },
+  { id: 'D',  name: 'Donation/Gift',   description: 'Family, gift' },
+  { id: 'B',  name: 'Book',            description: 'Book, e-book' },
+  { id: 'Tr', name: 'Travel',          description: 'Travel, gas' },
+  { id: 'R',  name: 'Resident',        description: 'Water, electricity' },
+  { id: 'In', name: 'Insurance',       description: 'Insurance' },
+  { id: 'P',  name: 'Personal',        description: 'Personal expense' },
+];
+
+const SAVING_TYPES = [
+  { id: 'tax_fund',  name: 'Tax fund' },
+  { id: 'normal',    name: 'Normal fund' },
+  { id: 'kept',      name: 'Kept' },
+  { id: 'emergency', name: 'Emergency saving' },
+  { id: 'other',     name: 'Other saving' },
+];
+
+const MONTH_NAMES_TH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const MONTH_NAMES_EN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+/* ============================================================
+   IndexedDB helper
+============================================================ */
+const DB_NAME = 'budget-control';
+const DB_VERSION = 1;
+let _db = null;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    if (_db) return resolve(_db);
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta');
+      if (!db.objectStoreNames.contains('items')) db.createObjectStore('items', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('savings')) db.createObjectStore('savings', { keyPath: 'id' });
+    };
+    req.onsuccess = () => { _db = req.result; resolve(_db); };
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbGet(store, key) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).get(key);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbSet(store, value, key) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    const os = tx.objectStore(store);
+    const req = key !== undefined ? os.put(value, key) : os.put(value);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbDel(store, key) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    const req = tx.objectStore(store).delete(key);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbAll(store) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readonly');
+    const req = tx.objectStore(store).getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbClear(store) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, 'readwrite');
+    const req = tx.objectStore(store).clear();
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/* ============================================================
+   State
+============================================================ */
+const state = {
+  meta: { version: 1, currentYear: 2026, pinHash: null, currency: 'THB' },
+  items: [],     // [{id, name, categoryId, shareCount, isRecurring, defaultPlan, months: { 'YYYY-MM': {plan, actual, note} }}]
+  savings: [],   // [{id, year, month, type, amount, note}]
+  ui: {
+    selectedYear: 2026,
+    selectedMonth: new Date().getMonth(), // 0-11
+    activeTab: 'home',
+    unlocked: false,
+  },
+};
+
+async function loadState() {
+  const meta = await dbGet('meta', 'config');
+  if (meta) state.meta = { ...state.meta, ...meta };
+  state.items = (await dbAll('items')) || [];
+  state.savings = (await dbAll('savings')) || [];
+  state.ui.selectedYear = state.meta.currentYear;
+}
+
+async function saveMeta() {
+  await dbSet('meta', state.meta, 'config');
+}
+
+/* ============================================================
+   Util
+============================================================ */
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+function uid() {
+  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+}
+
+function fmtMoney(v, opts = {}) {
+  if (v === null || v === undefined || v === '' || isNaN(v)) return opts.dim ? '—' : '0';
+  const num = Number(v);
+  const sign = num < 0 ? '-' : '';
+  const abs = Math.abs(num);
+  const formatted = abs.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  return sign + formatted;
+}
+
+function monthKey(year, monthIdx /* 0-11 */) {
+  return `${year}-${String(monthIdx + 1).padStart(2, '0')}`;
+}
+
+function getCellData(item, year, monthIdx) {
+  const k = monthKey(year, monthIdx);
+  return (item.months && item.months[k]) || { plan: null, actual: null, note: '' };
+}
+
+function getCategoryName(id) {
+  const c = CATEGORIES.find(c => c.id === id);
+  return c ? c.name : id;
+}
+
+/* Compute share-adjusted plan/actual (divides by shareCount) */
+function getEffective(item, year, monthIdx) {
+  const cell = getCellData(item, year, monthIdx);
+  const sc = Math.max(1, item.shareCount || 1);
+  return {
+    plan: cell.plan != null ? cell.plan / sc : null,
+    actual: cell.actual != null ? cell.actual / sc : null,
+    rawPlan: cell.plan,
+    rawActual: cell.actual,
+    note: cell.note || '',
+    shareCount: sc,
+  };
+}
+
+async function sha256Hex(s) {
+  const buf = new TextEncoder().encode(s);
+  const hash = await crypto.subtle.digest('SHA-256', buf);
+  return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/* ============================================================
+   Toast
+============================================================ */
+let toastTimer;
+function toast(msg, kind = '') {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + kind;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.classList.remove('show'); }, 2200);
+}
+
+/* ============================================================
+   Sheet (modal)
+============================================================ */
+let sheetOnSave = null;
+function openSheet({ title, body, onSave, saveLabel = 'Save', closeLabel = 'Cancel' }) {
+  $('#sheetTitle').textContent = title;
+  $('#sheetBody').innerHTML = body;
+  $('#sheetSave').textContent = saveLabel;
+  $('#sheetClose').textContent = closeLabel;
+  $('#sheetSave').style.visibility = onSave ? 'visible' : 'hidden';
+  sheetOnSave = onSave || null;
+  $('#sheetBackdrop').classList.add('open');
+  $('#sheet').classList.add('open');
+}
+
+function closeSheet() {
+  $('#sheetBackdrop').classList.remove('open');
+  $('#sheet').classList.remove('open');
+  sheetOnSave = null;
+}
+
+$('#sheetClose').addEventListener('click', closeSheet);
+$('#sheetBackdrop').addEventListener('click', closeSheet);
+$('#sheetSave').addEventListener('click', () => {
+  if (sheetOnSave) {
+    const ok = sheetOnSave();
+    if (ok !== false) closeSheet();
+  }
+});
+
+/* ============================================================
+   PIN Lock
+============================================================ */
+let pinBuffer = '';
+let pinSetMode = null; // null | 'set' | 'confirm'
+let pinSetFirst = '';
+
+function renderPinDots() {
+  const el = $('#pinDots');
+  el.innerHTML = '';
+  for (let i = 0; i < 4; i++) {
+    const d = document.createElement('div');
+    d.className = 'pin-dot' + (i < pinBuffer.length ? ' filled' : '');
+    el.appendChild(d);
+  }
+}
+
+function buildKeypad() {
+  const kp = $('#pinKeypad');
+  kp.innerHTML = '';
+  const keys = ['1','2','3','4','5','6','7','8','9','','0','⌫'];
+  keys.forEach(k => {
+    const btn = document.createElement('button');
+    btn.className = 'pin-key' + ((k === '' || k === '⌫') ? ' action' : '');
+    btn.textContent = k;
+    if (k === '') { btn.style.visibility = 'hidden'; }
+    else if (k === '⌫') { btn.addEventListener('click', () => onPinKey('back')); }
+    else { btn.addEventListener('click', () => onPinKey(k)); }
+    kp.appendChild(btn);
+  });
+}
+
+async function onPinKey(k) {
+  if (k === 'back') {
+    pinBuffer = pinBuffer.slice(0, -1);
+    renderPinDots();
+    return;
+  }
+  if (pinBuffer.length >= 4) return;
+  pinBuffer += k;
+  renderPinDots();
+  if (pinBuffer.length === 4) {
+    setTimeout(checkPin, 100);
+  }
+}
+
+async function checkPin() {
+  if (pinSetMode === 'set') {
+    pinSetFirst = pinBuffer;
+    pinBuffer = '';
+    pinSetMode = 'confirm';
+    $('#lockTitle').textContent = 'Confirm PIN';
+    $('#lockSubtitle').textContent = 'Enter the same PIN again';
+    renderPinDots();
+    return;
+  }
+  if (pinSetMode === 'confirm') {
+    if (pinBuffer === pinSetFirst) {
+      state.meta.pinHash = await sha256Hex(pinBuffer);
+      await saveMeta();
+      pinSetMode = null;
+      pinBuffer = '';
+      pinSetFirst = '';
+      hideLock();
+      toast('PIN set ✓', 'success');
+      return;
+    } else {
+      pinError("PINs don't match");
+      pinBuffer = '';
+      pinSetFirst = '';
+      pinSetMode = 'set';
+      $('#lockTitle').textContent = 'Set PIN';
+      $('#lockSubtitle').textContent = 'Choose a 4-digit PIN';
+      renderPinDots();
+      return;
+    }
+  }
+  // verify
+  const hash = await sha256Hex(pinBuffer);
+  if (hash === state.meta.pinHash) {
+    pinBuffer = '';
+    hideLock();
+  } else {
+    pinError('Wrong PIN');
+    pinBuffer = '';
+    renderPinDots();
+  }
+}
+
+function pinError(msg) {
+  $('#pinError').textContent = msg;
+  $$('#pinDots .pin-dot').forEach(d => d.classList.add('error'));
+  setTimeout(() => {
+    $('#pinError').textContent = '';
+    $$('#pinDots .pin-dot').forEach(d => d.classList.remove('error'));
+  }, 600);
+}
+
+function showLock(mode) {
+  state.ui.unlocked = false;
+  pinBuffer = '';
+  pinSetMode = mode || null;
+  pinSetFirst = '';
+  if (mode === 'set') {
+    $('#lockTitle').textContent = 'Set PIN';
+    $('#lockSubtitle').textContent = 'Choose a 4-digit PIN to protect your data';
+  } else {
+    $('#lockTitle').textContent = 'Enter PIN';
+    $('#lockSubtitle').textContent = 'Budget Control';
+  }
+  renderPinDots();
+  buildKeypad();
+  $('#lockScreen').classList.remove('hidden');
+  $('#app').classList.add('hidden');
+}
+
+function hideLock() {
+  state.ui.unlocked = true;
+  $('#lockScreen').classList.add('hidden');
+  $('#app').classList.remove('hidden');
+  render();
+}
+
+/* ============================================================
+   Routing / Render
+============================================================ */
+function setTab(tab) {
+  state.ui.activeTab = tab;
+  render();
+}
+
+function render() {
+  const root = $('#app');
+  let content = '';
+  switch (state.ui.activeTab) {
+    case 'home':     content = renderHome(); break;
+    case 'month':    content = renderMonth(); break;
+    case 'year':     content = renderYear(); break;
+    case 'items':    content = renderItems(); break;
+    case 'settings': content = renderSettings(); break;
+  }
+  root.innerHTML = content + renderTabbar();
+  attachHandlers();
+}
+
+function renderTabbar() {
+  const tabs = [
+    { id: 'home',     label: 'Home',    icon: 'M3 12l9-9 9 9v9a2 2 0 01-2 2h-3v-7H8v7H5a2 2 0 01-2-2v-9z' },
+    { id: 'month',    label: 'Month',   icon: 'M3 6a2 2 0 012-2h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6zm2 4v10h14V10H5zm2-6v2h2V4H7zm8 0v2h2V4h-2z' },
+    { id: 'year',     label: 'Year',    icon: 'M3 13h4v8H3v-8zm7-7h4v15h-4V6zm7 4h4v11h-4V10z' },
+    { id: 'items',    label: 'Items',   icon: 'M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z' },
+    { id: 'settings', label: 'Settings',icon: 'M19.43 12.98c.04-.32.07-.65.07-.98s-.03-.66-.07-.98l2.11-1.65a.5.5 0 00.12-.64l-2-3.46a.5.5 0 00-.61-.22l-2.49 1a7.03 7.03 0 00-1.69-.98l-.38-2.65A.5.5 0 0014 2h-4a.5.5 0 00-.49.42l-.38 2.65c-.61.25-1.17.58-1.69.98l-2.49-1a.5.5 0 00-.61.22l-2 3.46a.5.5 0 00.12.64L4.57 11.02c-.04.32-.07.65-.07.98s.03.66.07.98l-2.11 1.65a.5.5 0 00-.12.64l2 3.46a.5.5 0 00.61.22l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65a.5.5 0 00.49.42h4a.5.5 0 00.49-.42l.38-2.65c.61-.25 1.17-.58 1.69-.98l2.49 1a.5.5 0 00.61-.22l2-3.46a.5.5 0 00-.12-.64l-2.11-1.65zM12 15.5a3.5 3.5 0 110-7 3.5 3.5 0 010 7z' },
+  ];
+  return `
+    <nav class="tabbar">
+      ${tabs.map(t => `
+        <button class="tab ${state.ui.activeTab === t.id ? 'active' : ''}" data-tab="${t.id}">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="${t.icon}"/></svg>
+          <span>${t.label}</span>
+        </button>
+      `).join('')}
+    </nav>
+  `;
+}
+
+function attachHandlers() {
+  $$('[data-tab]').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  // delegate other handlers per page (set in each render fn)
+  if (window.__attachAfterRender) window.__attachAfterRender();
+}
+
+/* ============================================================
+   HOME view
+============================================================ */
+function calcMonthTotals(year, monthIdx) {
+  let plan = 0, actual = 0;
+  for (const item of state.items) {
+    const e = getEffective(item, year, monthIdx);
+    if (e.plan != null) plan += e.plan;
+    if (e.actual != null) actual += e.actual;
+  }
+  return { plan, actual, remain: plan - actual };
+}
+
+function calcQuarterRemain(year, quarter /* 0..3 */) {
+  let total = 0;
+  for (let m = quarter * 3; m < quarter * 3 + 3; m++) {
+    const t = calcMonthTotals(year, m);
+    total += t.remain;
+  }
+  return total;
+}
+
+function renderHome() {
+  const today = new Date();
+  const isCurrent = today.getFullYear() === state.ui.selectedYear;
+  const monthIdx = isCurrent ? today.getMonth() : state.ui.selectedMonth;
+  const t = calcMonthTotals(state.ui.selectedYear, monthIdx);
+  const pct = t.plan > 0 ? Math.min(100, (t.actual / t.plan) * 100) : 0;
+  const over = t.actual > t.plan;
+
+  // Top categories spent this month
+  const catTotals = {};
+  for (const item of state.items) {
+    const e = getEffective(item, state.ui.selectedYear, monthIdx);
+    if (e.actual != null && e.actual > 0) {
+      catTotals[item.categoryId] = (catTotals[item.categoryId] || 0) + e.actual;
+    }
+  }
+  const topCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+  // Year totals
+  let yearPlan = 0, yearActual = 0;
+  for (let m = 0; m < 12; m++) {
+    const tt = calcMonthTotals(state.ui.selectedYear, m);
+    yearPlan += tt.plan; yearActual += tt.actual;
+  }
+
+  return `
+    <div class="header">
+      <div>
+        <div class="header-title">Budget</div>
+        <div class="header-sub">${MONTH_NAMES_EN[monthIdx]} ${state.ui.selectedYear}</div>
+      </div>
+    </div>
+    <div class="scroll">
+      <div class="section">
+        <div class="stat-hero">
+          <div class="stat-label">Remaining this month</div>
+          <div class="stat-value ${over ? 'negative' : 'positive'} num">฿${fmtMoney(t.remain)}</div>
+          <div class="stat-value-sub">${fmtMoney(t.actual)} of ${fmtMoney(t.plan)} spent</div>
+          <div class="progress">
+            <div class="progress-fill ${over ? 'over' : ''}" style="width: ${pct}%"></div>
+          </div>
+        </div>
+        <div class="stat-row">
+          <div class="stat-mini">
+            <div class="stat-label">Plan</div>
+            <div class="stat-value num">฿${fmtMoney(t.plan)}</div>
+          </div>
+          <div class="stat-mini">
+            <div class="stat-label">Actual</div>
+            <div class="stat-value num">฿${fmtMoney(t.actual)}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Quarterly Remain · ${state.ui.selectedYear}</div>
+        <div class="group">
+          ${[0,1,2,3].map(q => {
+            const r = calcQuarterRemain(state.ui.selectedYear, q);
+            return `
+              <div class="row">
+                <div class="row-icon cat-P">Q${q+1}</div>
+                <div class="row-body">
+                  <div class="row-title">Quarter ${q+1}</div>
+                  <div class="row-sub">${MONTH_NAMES_EN[q*3].slice(0,3)} – ${MONTH_NAMES_EN[q*3+2].slice(0,3)}</div>
+                </div>
+                <div class="row-amount">
+                  <div class="row-amount-main ${r >= 0 ? 'positive' : 'negative'} num">฿${fmtMoney(r)}</div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      ${topCats.length > 0 ? `
+      <div class="section">
+        <div class="section-title">Top Spending This Month</div>
+        <div class="group">
+          ${topCats.map(([catId, amt]) => `
+            <div class="row">
+              <div class="row-icon cat-${catId}">${catId}</div>
+              <div class="row-body">
+                <div class="row-title">${getCategoryName(catId)}</div>
+              </div>
+              <div class="row-amount">
+                <div class="row-amount-main num">฿${fmtMoney(amt)}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+      ` : ''}
+
+      <div class="section">
+        <div class="section-title">Year ${state.ui.selectedYear} Totals</div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+            <span style="color:var(--text-muted);font-size:13px;">Total Plan</span>
+            <span class="num">฿${fmtMoney(yearPlan)}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+            <span style="color:var(--text-muted);font-size:13px;">Total Actual</span>
+            <span class="num">฿${fmtMoney(yearActual)}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:8px;margin-top:8px;">
+            <span style="font-weight:600;">Remain</span>
+            <span class="num ${(yearPlan-yearActual) >= 0 ? 'positive' : 'negative'}" style="font-weight:600;">฿${fmtMoney(yearPlan-yearActual)}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* ============================================================
+   MONTH view
+============================================================ */
+function renderMonth() {
+  const year = state.ui.selectedYear;
+  const monthIdx = state.ui.selectedMonth;
+  const t = calcMonthTotals(year, monthIdx);
+
+  // group items by category, compute effective values
+  const grouped = {};
+  for (const item of state.items) {
+    const e = getEffective(item, year, monthIdx);
+    if (e.plan == null && e.actual == null) continue; // skip empty rows
+    (grouped[item.categoryId] ||= []).push({ item, e });
+  }
+  // also include items that are recurring with default plan, even if no plan set this month? skip for now.
+
+  const groupKeys = CATEGORIES.map(c => c.id).filter(id => grouped[id]);
+
+  const rowHtml = (entry) => {
+    const { item, e } = entry;
+    const remain = (e.plan ?? 0) - (e.actual ?? 0);
+    const showShare = e.shareCount > 1;
+    return `
+      <div class="row" data-edit="${item.id}">
+        <div class="row-icon cat-${item.categoryId}">${item.categoryId}</div>
+        <div class="row-body">
+          <div class="row-title">${escapeHtml(item.name)}${showShare ? ` <span style="font-size:11px;color:var(--text-muted);">÷${e.shareCount}</span>` : ''}</div>
+          <div class="row-sub">
+            Plan ฿${fmtMoney(e.plan)} · Actual ฿${fmtMoney(e.actual)}
+            ${e.note ? ' · ' + escapeHtml(e.note) : ''}
+          </div>
+        </div>
+        <div class="row-amount">
+          <div class="row-amount-main ${remain >= 0 ? 'positive' : 'negative'} num">฿${fmtMoney(remain)}</div>
+          <div class="row-amount-sub">remain</div>
+        </div>
+      </div>
+    `;
+  };
+
+  const isCurrentMonthOfYear = monthIdx === new Date().getMonth() && year === new Date().getFullYear();
+
+  return `
+    <div class="header">
+      <div>
+        <div class="header-title">Monthly</div>
+        <div class="header-sub">Plan vs Actual</div>
+      </div>
+      <button class="header-action" data-action="quickadd" title="Add item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="month-picker">
+      <button class="month-nav" data-mnav="-1">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="month-label">
+        ${MONTH_NAMES_EN[monthIdx]} ${year}
+        <span class="month-label-sub">Total Plan ฿${fmtMoney(t.plan)} · Actual ฿${fmtMoney(t.actual)}${isCurrentMonthOfYear ? ' · This month' : ''}</span>
+      </div>
+      <button class="month-nav" data-mnav="1">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <div class="scroll">
+      ${groupKeys.length === 0 ? `
+        <div class="empty">
+          <div class="empty-icon">📋</div>
+          <div class="empty-title">No entries this month</div>
+          <div class="empty-text">Tap + to add a budget item, or set a plan from the Items tab.</div>
+        </div>
+      ` : groupKeys.map(catId => `
+        <div class="section">
+          <div class="section-title">${getCategoryName(catId)} · ${catId}</div>
+          <div class="group">
+            ${grouped[catId].map(rowHtml).join('')}
+          </div>
+        </div>
+      `).join('')}
+      <div style="height:80px"></div>
+    </div>
+    <button class="fab" data-action="quickadd" title="Add item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
+    </button>
+  `;
+}
+
+window.__attachAfterRender = function() {
+  $$('[data-mnav]').forEach(b => {
+    b.addEventListener('click', () => {
+      const dir = parseInt(b.dataset.mnav, 10);
+      let m = state.ui.selectedMonth + dir;
+      let y = state.ui.selectedYear;
+      if (m < 0) { m = 11; y -= 1; }
+      if (m > 11) { m = 0; y += 1; }
+      state.ui.selectedMonth = m;
+      state.ui.selectedYear = y;
+      render();
+    });
+  });
+  $$('[data-edit]').forEach(b => {
+    b.addEventListener('click', () => openEditMonthCell(b.dataset.edit));
+  });
+  $$('[data-action="quickadd"]').forEach(b => {
+    b.addEventListener('click', () => openItemEditor(null));
+  });
+  $$('[data-edit-item]').forEach(b => {
+    b.addEventListener('click', () => openItemEditor(b.dataset.editItem));
+  });
+  $$('[data-cell-key]').forEach(b => {
+    b.addEventListener('click', () => {
+      const [itemId, mk] = b.dataset.cellKey.split('|');
+      const [yy, mm] = mk.split('-').map(Number);
+      openEditMonthCell(itemId, yy, mm - 1);
+    });
+  });
+  $$('[data-edit-saving]').forEach(b => {
+    b.addEventListener('click', () => openSavingEditor(b.dataset.editSaving));
+  });
+  $$('[data-action]').forEach(b => {
+    const a = b.dataset.action;
+    if (a === 'export') b.addEventListener('click', exportData);
+    if (a === 'import') b.addEventListener('click', importData);
+    if (a === 'change-pin') b.addEventListener('click', changePIN);
+    if (a === 'change-year') b.addEventListener('click', changeYear);
+    if (a === 'add-saving') b.addEventListener('click', () => openSavingEditor(null));
+    if (a === 'wipe') b.addEventListener('click', wipeData);
+    if (a === 'lock') b.addEventListener('click', () => showLock());
+  });
+};
+
+/* ============================================================
+   YEAR view
+============================================================ */
+function renderYear() {
+  const year = state.ui.selectedYear;
+  // Show all items that have any data for the year, sorted by category
+  const items = state.items
+    .filter(it => Object.keys(it.months || {}).some(k => k.startsWith(year + '-')))
+    .sort((a, b) => CATEGORIES.findIndex(c => c.id === a.categoryId) - CATEGORIES.findIndex(c => c.id === b.categoryId));
+
+  const monthHeaders = MONTH_NAMES_EN.map(m => `<th>${m.slice(0,3)}</th>`).join('');
+
+  let yearPlan = 0, yearActual = 0;
+  const monthlyTotals = [];
+  for (let m = 0; m < 12; m++) {
+    const t = calcMonthTotals(year, m);
+    monthlyTotals.push(t);
+    yearPlan += t.plan;
+    yearActual += t.actual;
+  }
+
+  return `
+    <div class="header">
+      <div>
+        <div class="header-title">Year ${year}</div>
+        <div class="header-sub">Plan ฿${fmtMoney(yearPlan)} · Actual ฿${fmtMoney(yearActual)} · Remain <span class="${(yearPlan-yearActual)>=0?'positive':'negative'}">฿${fmtMoney(yearPlan-yearActual)}</span></div>
+      </div>
+      <button class="header-action" data-action="change-year">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M6 12h12M10 18h4"/></svg>
+      </button>
+    </div>
+    <div class="scroll" style="padding: 16px 20px;">
+      ${items.length === 0 ? `
+        <div class="empty">
+          <div class="empty-icon">📊</div>
+          <div class="empty-title">No data for ${year}</div>
+          <div class="empty-text">Add items and set monthly plans to see year overview.</div>
+        </div>
+      ` : `
+      <div class="section-title" style="padding:0 0 8px;">Plan vs Actual (Plan / Actual / Remain)</div>
+      <div class="year-table-wrap">
+        <table class="year-table">
+          <thead>
+            <tr>
+              <th>Item</th>
+              ${monthHeaders}
+            </tr>
+          </thead>
+          <tbody>
+            ${items.map(item => {
+              const cells = [];
+              for (let m = 0; m < 12; m++) {
+                const e = getEffective(item, year, m);
+                const r = (e.plan ?? 0) - (e.actual ?? 0);
+                const empty = e.rawPlan == null && e.rawActual == null;
+                cells.push(`
+                  <td>
+                    ${empty ? '<span class="dim">—</span>' : `
+                      <div class="num" style="line-height:1.1">
+                        <div class="dim" style="font-size:10px">${fmtMoney(e.plan)}</div>
+                        <div style="font-size:11px">${fmtMoney(e.actual)}</div>
+                        <div class="${r>=0?'pos':'neg'}" style="font-size:10px">${fmtMoney(r)}</div>
+                      </div>
+                    `}
+                  </td>
+                `);
+              }
+              return `<tr><td class="item-name"><span class="cat-${item.categoryId}" style="display:inline-block;padding:1px 5px;border-radius:4px;font-size:9px;margin-right:4px;font-weight:700;">${item.categoryId}</span>${escapeHtml(item.name)}</td>${cells.join('')}</tr>`;
+            }).join('')}
+            <tr class="total">
+              <td class="item-name">Total Plan</td>
+              ${monthlyTotals.map(t => `<td class="num dim" style="font-size:11px">${fmtMoney(t.plan)}</td>`).join('')}
+            </tr>
+            <tr class="total" style="border-top:none;">
+              <td class="item-name">Total Actual</td>
+              ${monthlyTotals.map(t => `<td class="num" style="font-size:11px">${fmtMoney(t.actual)}</td>`).join('')}
+            </tr>
+            <tr class="total" style="border-top:none;">
+              <td class="item-name">Remain</td>
+              ${monthlyTotals.map(t => `<td class="num ${t.remain>=0?'pos':'neg'}" style="font-size:11px">${fmtMoney(t.remain)}</td>`).join('')}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:12px;text-align:center;">
+        Each cell shows Plan / Actual / Remain · Tap an item in Items tab to edit
+      </div>
+      `}
+    </div>
+  `;
+}
+
+/* ============================================================
+   ITEMS view
+============================================================ */
+function renderItems() {
+  const grouped = {};
+  for (const it of state.items) (grouped[it.categoryId] ||= []).push(it);
+  const keys = CATEGORIES.map(c => c.id).filter(id => grouped[id]);
+
+  const itemRow = (it) => {
+    // sum plan for selected year
+    let sumPlan = 0, sumActual = 0;
+    for (let m = 0; m < 12; m++) {
+      const e = getEffective(it, state.ui.selectedYear, m);
+      if (e.plan != null) sumPlan += e.plan;
+      if (e.actual != null) sumActual += e.actual;
+    }
+    return `
+      <div class="row" data-edit-item="${it.id}">
+        <div class="row-icon cat-${it.categoryId}">${it.categoryId}</div>
+        <div class="row-body">
+          <div class="row-title">${escapeHtml(it.name)}${it.shareCount > 1 ? ` <span style="font-size:11px;color:var(--text-muted);">÷${it.shareCount}</span>` : ''}</div>
+          <div class="row-sub">
+            ${it.isRecurring ? '<span style="color:var(--accent);">↻ Recurring</span> · ' : ''}
+            Plan ฿${fmtMoney(sumPlan)} / yr
+          </div>
+        </div>
+        <div class="row-amount">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><path d="M9 18l6-6-6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+      </div>
+    `;
+  };
+
+  return `
+    <div class="header">
+      <div>
+        <div class="header-title">Items</div>
+        <div class="header-sub">${state.items.length} items · Year ${state.ui.selectedYear}</div>
+      </div>
+      <button class="header-action" data-action="quickadd">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="scroll">
+      ${state.items.length === 0 ? `
+        <div class="empty">
+          <div class="empty-icon">📋</div>
+          <div class="empty-title">No items yet</div>
+          <div class="empty-text">Tap + to add your first budget item</div>
+        </div>
+      ` : keys.map(catId => `
+        <div class="section">
+          <div class="section-title">${getCategoryName(catId)}</div>
+          <div class="group">
+            ${grouped[catId].map(itemRow).join('')}
+          </div>
+        </div>
+      `).join('')}
+      <div style="height:80px"></div>
+    </div>
+    <button class="fab" data-action="quickadd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg></button>
+  `;
+}
+
+/* ============================================================
+   SETTINGS view
+============================================================ */
+function renderSettings() {
+  // Saving plan summary by year
+  const yearSavings = state.savings.filter(s => s.year === state.ui.selectedYear);
+  const totalsByType = {};
+  let totalSavings = 0;
+  for (const s of yearSavings) {
+    totalsByType[s.type] = (totalsByType[s.type] || 0) + (s.amount || 0);
+    totalSavings += (s.amount || 0);
+  }
+  const savingItems = SAVING_TYPES.map(t => `
+    <div class="saving-card">
+      <div>
+        <div class="label">${t.name}</div>
+      </div>
+      <div class="amount num">฿${fmtMoney(totalsByType[t.id] || 0)}</div>
+    </div>
+  `).join('');
+
+  // List each saving entry
+  const sortedSavings = [...yearSavings].sort((a,b) => (a.month - b.month) || a.type.localeCompare(b.type));
+
+  return `
+    <div class="header">
+      <div>
+        <div class="header-title">Settings</div>
+        <div class="header-sub">Year ${state.ui.selectedYear}</div>
+      </div>
+    </div>
+    <div class="scroll">
+      <div class="section">
+        <div class="section-title">Saving Plan · ${state.ui.selectedYear}</div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;margin-bottom:14px;align-items:center;">
+            <div>
+              <div style="color:var(--text-muted);font-size:12px;">Total saved this year</div>
+              <div class="num" style="font-size:24px;font-weight:600;">฿${fmtMoney(totalSavings)}</div>
+            </div>
+            <button class="header-action" data-action="add-saving" style="background:var(--accent);color:#0A0E1A;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+          <div class="saving-grid">
+            ${savingItems}
+          </div>
+        </div>
+        ${sortedSavings.length > 0 ? `
+        <div class="section-title" style="margin-top:18px;">Entries</div>
+        <div class="group">
+          ${sortedSavings.map(s => {
+            const typeName = SAVING_TYPES.find(t => t.id === s.type)?.name || s.type;
+            return `
+              <div class="row" data-edit-saving="${s.id}">
+                <div class="row-icon cat-I">${MONTH_NAMES_EN[s.month].slice(0,3)}</div>
+                <div class="row-body">
+                  <div class="row-title">${typeName}</div>
+                  <div class="row-sub">${escapeHtml(s.note || '')}</div>
+                </div>
+                <div class="row-amount">
+                  <div class="row-amount-main num">฿${fmtMoney(s.amount)}</div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        ` : ''}
+      </div>
+
+      <div class="section">
+        <div class="section-title">Year</div>
+        <div class="group">
+          <div class="row" data-action="change-year">
+            <div class="row-body">
+              <div class="row-title">Active Year</div>
+              <div class="row-sub">Currently viewing ${state.ui.selectedYear}</div>
+            </div>
+            <div class="row-amount">
+              <div class="row-amount-main">${state.ui.selectedYear}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Data</div>
+        <div class="group">
+          <div class="row" data-action="export">
+            <div class="row-body">
+              <div class="row-title">Export Backup</div>
+              <div class="row-sub">Download all data as JSON</div>
+            </div>
+          </div>
+          <div class="row" data-action="import">
+            <div class="row-body">
+              <div class="row-title">Import Backup</div>
+              <div class="row-sub">Restore from JSON file</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Security</div>
+        <div class="group">
+          <div class="row" data-action="change-pin">
+            <div class="row-body">
+              <div class="row-title">Change PIN</div>
+              <div class="row-sub">Update your 4-digit PIN</div>
+            </div>
+          </div>
+          <div class="row" data-action="lock">
+            <div class="row-body">
+              <div class="row-title">Lock Now</div>
+              <div class="row-sub">Require PIN to continue</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Danger</div>
+        <div class="group">
+          <div class="row" data-action="wipe">
+            <div class="row-body">
+              <div class="row-title" style="color:var(--negative);">Erase All Data</div>
+              <div class="row-sub">Cannot be undone</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="text-align:center;color:var(--text-dim);font-size:11px;padding:24px 20px;">
+        Budget Control · v1.0 · Local-only PWA
+      </div>
+    </div>
+  `;
+}
+
+/* ============================================================
+   Item editor (sheet)
+============================================================ */
+function openItemEditor(itemId) {
+  const isNew = !itemId;
+  const item = isNew ? {
+    id: uid(),
+    name: '',
+    categoryId: 'P',
+    shareCount: 1,
+    isRecurring: false,
+    defaultPlan: null,
+    months: {},
+  } : JSON.parse(JSON.stringify(state.items.find(i => i.id === itemId)));
+  if (!item) return;
+
+  const year = state.ui.selectedYear;
+  const monthFields = MONTH_NAMES_EN.map((mname, m) => {
+    const mk = monthKey(year, m);
+    const cell = item.months[mk] || { plan: null, actual: null, note: '' };
+    return `
+      <div style="margin-bottom:10px;">
+        <div style="font-size:12px;color:var(--text-muted);font-weight:600;margin-bottom:6px;padding:0 4px;">${mname.slice(0,3)} ${year}</div>
+        <div class="field-row">
+          <input type="number" inputmode="decimal" class="field-input num" placeholder="Plan" data-month="${m}" data-fld="plan" value="${cell.plan ?? ''}">
+          <input type="number" inputmode="decimal" class="field-input num" placeholder="Actual" data-month="${m}" data-fld="actual" value="${cell.actual ?? ''}">
+        </div>
+        <input type="text" class="field-input" placeholder="Note (optional)" data-month="${m}" data-fld="note" value="${escapeAttr(cell.note || '')}" style="margin-top:6px;font-size:14px;">
+      </div>
+    `;
+  }).join('');
+
+  const body = `
+    <div class="field">
+      <div class="field-label">Item Name</div>
+      <input id="ed-name" class="field-input" type="text" placeholder="e.g., ผ่อนคอนโด" value="${escapeAttr(item.name)}">
+    </div>
+    <div class="field">
+      <div class="field-label">Category</div>
+      <div class="cat-grid" id="ed-cat">
+        ${CATEGORIES.map(c => `
+          <button type="button" class="cat-pick ${c.id === item.categoryId ? 'selected' : ''}" data-catid="${c.id}">
+            <div class="cat-pick-id">${c.id}</div>
+            <div>${c.name}</div>
+          </button>
+        `).join('')}
+      </div>
+    </div>
+    <div class="field">
+      <div class="field-label">Share Among (people)</div>
+      <input id="ed-share" type="number" inputmode="numeric" min="1" max="20" class="field-input num" value="${item.shareCount || 1}">
+      <div style="font-size:11px;color:var(--text-muted);margin-top:6px;padding:0 4px;">If you share Netflix with 3 people, set this to 3. The app will divide plan/actual by this number.</div>
+    </div>
+    <div class="field">
+      <div class="switch-row" id="ed-recur-row">
+        <div>
+          <div class="label">Recurring monthly</div>
+          <div class="desc">Auto-fill same plan each month</div>
+        </div>
+        <div class="switch ${item.isRecurring ? 'on' : ''}" id="ed-recur"></div>
+      </div>
+    </div>
+    <div class="field" id="ed-default-wrap" style="${item.isRecurring ? '' : 'display:none;'}">
+      <div class="field-label">Default Monthly Plan</div>
+      <input id="ed-default" type="number" inputmode="decimal" class="field-input num" placeholder="Amount" value="${item.defaultPlan ?? ''}">
+      <div style="font-size:11px;color:var(--text-muted);margin-top:6px;padding:0 4px;">When you tap "Apply to all months below", every empty month plan will use this value.</div>
+      <button class="btn secondary" id="ed-apply-default" style="margin-top:8px;">Apply to all months below</button>
+    </div>
+    <div class="field">
+      <div class="field-label">${year} Monthly Plan / Actual</div>
+      ${monthFields}
+    </div>
+    ${isNew ? '' : `
+    <button class="btn danger" id="ed-delete" style="margin-top:8px;">Delete Item</button>
+    `}
+  `;
+
+  openSheet({
+    title: isNew ? 'New Item' : 'Edit Item',
+    body,
+    saveLabel: 'Save',
+    onSave: () => {
+      const name = $('#ed-name').value.trim();
+      if (!name) { toast('Name is required', 'error'); return false; }
+      item.name = name;
+      const sel = $('#ed-cat .cat-pick.selected');
+      item.categoryId = sel ? sel.dataset.catid : 'P';
+      item.shareCount = Math.max(1, parseInt($('#ed-share').value, 10) || 1);
+      item.isRecurring = $('#ed-recur').classList.contains('on');
+      const defVal = parseFloat($('#ed-default').value);
+      item.defaultPlan = isNaN(defVal) ? null : defVal;
+      // gather months
+      item.months = item.months || {};
+      MONTH_NAMES_EN.forEach((_, m) => {
+        const mk = monthKey(year, m);
+        const planEl = $(`[data-month="${m}"][data-fld="plan"]`);
+        const actEl = $(`[data-month="${m}"][data-fld="actual"]`);
+        const noteEl = $(`[data-month="${m}"][data-fld="note"]`);
+        const plan = planEl.value === '' ? null : parseFloat(planEl.value);
+        const actual = actEl.value === '' ? null : parseFloat(actEl.value);
+        const note = noteEl.value.trim();
+        if (plan == null && actual == null && !note) {
+          delete item.months[mk];
+        } else {
+          item.months[mk] = {
+            plan: isNaN(plan) ? null : plan,
+            actual: isNaN(actual) ? null : actual,
+            note,
+          };
+        }
+      });
+      // upsert
+      const idx = state.items.findIndex(i => i.id === item.id);
+      if (idx >= 0) state.items[idx] = item; else state.items.push(item);
+      dbSet('items', item).then(() => {
+        toast(isNew ? 'Item added' : 'Saved', 'success');
+        render();
+      });
+    },
+  });
+
+  // category picker
+  $$('#ed-cat .cat-pick').forEach(b => {
+    b.addEventListener('click', () => {
+      $$('#ed-cat .cat-pick').forEach(x => x.classList.remove('selected'));
+      b.classList.add('selected');
+    });
+  });
+  // recurring switch
+  $('#ed-recur').addEventListener('click', () => {
+    $('#ed-recur').classList.toggle('on');
+    $('#ed-default-wrap').style.display = $('#ed-recur').classList.contains('on') ? '' : 'none';
+  });
+  // apply default
+  $('#ed-apply-default')?.addEventListener('click', () => {
+    const v = parseFloat($('#ed-default').value);
+    if (isNaN(v)) { toast('Set a default amount first', 'error'); return; }
+    MONTH_NAMES_EN.forEach((_, m) => {
+      const planEl = $(`[data-month="${m}"][data-fld="plan"]`);
+      if (!planEl.value) planEl.value = v;
+    });
+    toast('Applied to empty months', 'success');
+  });
+  // delete
+  $('#ed-delete')?.addEventListener('click', async () => {
+    if (!confirm(`Delete "${item.name}"? This cannot be undone.`)) return;
+    state.items = state.items.filter(i => i.id !== item.id);
+    await dbDel('items', item.id);
+    closeSheet();
+    toast('Deleted', 'success');
+    render();
+  });
+}
+
+/* Quick edit a single month cell */
+function openEditMonthCell(itemId, year, monthIdx) {
+  const item = state.items.find(i => i.id === itemId);
+  if (!item) return;
+  const y = year ?? state.ui.selectedYear;
+  const m = monthIdx ?? state.ui.selectedMonth;
+  const mk = monthKey(y, m);
+  const cell = (item.months && item.months[mk]) || { plan: null, actual: null, note: '' };
+
+  const body = `
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+      <div class="row-icon cat-${item.categoryId}">${item.categoryId}</div>
+      <div>
+        <div style="font-weight:600;">${escapeHtml(item.name)}</div>
+        <div style="font-size:12px;color:var(--text-muted);">${MONTH_NAMES_EN[m]} ${y}${item.shareCount > 1 ? ` · shared ÷${item.shareCount}` : ''}</div>
+      </div>
+    </div>
+    <div class="field">
+      <div class="field-label">Plan ${item.shareCount > 1 ? '(total before split)' : ''}</div>
+      <input id="cell-plan" type="number" inputmode="decimal" class="field-input num" value="${cell.plan ?? ''}" placeholder="0">
+    </div>
+    <div class="field">
+      <div class="field-label">Actual ${item.shareCount > 1 ? '(total before split)' : ''}</div>
+      <input id="cell-actual" type="number" inputmode="decimal" class="field-input num" value="${cell.actual ?? ''}" placeholder="0">
+    </div>
+    <div class="field">
+      <div class="field-label">Note</div>
+      <input id="cell-note" type="text" class="field-input" value="${escapeAttr(cell.note || '')}" placeholder="(optional)">
+    </div>
+    <button class="btn secondary" id="cell-edit-full" style="margin-top:8px;">Edit full item</button>
+  `;
+  openSheet({
+    title: 'Edit Entry',
+    body,
+    onSave: () => {
+      const plan = $('#cell-plan').value === '' ? null : parseFloat($('#cell-plan').value);
+      const actual = $('#cell-actual').value === '' ? null : parseFloat($('#cell-actual').value);
+      const note = $('#cell-note').value.trim();
+      item.months = item.months || {};
+      if (plan == null && actual == null && !note) {
+        delete item.months[mk];
+      } else {
+        item.months[mk] = {
+          plan: isNaN(plan) ? null : plan,
+          actual: isNaN(actual) ? null : actual,
+          note,
+        };
+      }
+      dbSet('items', item).then(() => {
+        toast('Saved', 'success');
+        render();
+      });
+    },
+  });
+  $('#cell-edit-full').addEventListener('click', () => {
+    closeSheet();
+    setTimeout(() => openItemEditor(itemId), 250);
+  });
+}
+
+/* ============================================================
+   Saving editor
+============================================================ */
+function openSavingEditor(savingId) {
+  const isNew = !savingId;
+  const s = isNew ? {
+    id: uid(),
+    year: state.ui.selectedYear,
+    month: new Date().getMonth(),
+    type: 'normal',
+    amount: 0,
+    note: '',
+  } : JSON.parse(JSON.stringify(state.savings.find(x => x.id === savingId)));
+  if (!s) return;
+
+  const body = `
+    <div class="field">
+      <div class="field-label">Type</div>
+      <div class="cat-grid" style="grid-template-columns:repeat(2,1fr);" id="sv-types">
+        ${SAVING_TYPES.map(t => `
+          <button type="button" class="cat-pick ${t.id === s.type ? 'selected' : ''}" data-svtype="${t.id}" style="aspect-ratio:auto;padding:12px;">
+            <div>${t.name}</div>
+          </button>
+        `).join('')}
+      </div>
+    </div>
+    <div class="field">
+      <div class="field-label">Month</div>
+      <select id="sv-month" class="field-input">
+        ${MONTH_NAMES_EN.map((m, i) => `<option value="${i}" ${i === s.month ? 'selected' : ''}>${m} ${s.year}</option>`).join('')}
+      </select>
+    </div>
+    <div class="field">
+      <div class="field-label">Amount (฿)</div>
+      <input id="sv-amount" type="number" inputmode="decimal" class="field-input num" value="${s.amount || ''}">
+    </div>
+    <div class="field">
+      <div class="field-label">Note</div>
+      <input id="sv-note" type="text" class="field-input" value="${escapeAttr(s.note || '')}" placeholder="(optional)">
+    </div>
+    ${isNew ? '' : `<button class="btn danger" id="sv-delete" style="margin-top:8px;">Delete</button>`}
+  `;
+
+  openSheet({
+    title: isNew ? 'Add Saving' : 'Edit Saving',
+    body,
+    onSave: () => {
+      const sel = $('#sv-types .cat-pick.selected');
+      s.type = sel ? sel.dataset.svtype : 'normal';
+      s.month = parseInt($('#sv-month').value, 10);
+      s.amount = parseFloat($('#sv-amount').value) || 0;
+      s.note = $('#sv-note').value.trim();
+      const idx = state.savings.findIndex(x => x.id === s.id);
+      if (idx >= 0) state.savings[idx] = s; else state.savings.push(s);
+      dbSet('savings', s).then(() => {
+        toast('Saved', 'success');
+        render();
+      });
+    },
+  });
+
+  $$('#sv-types .cat-pick').forEach(b => {
+    b.addEventListener('click', () => {
+      $$('#sv-types .cat-pick').forEach(x => x.classList.remove('selected'));
+      b.classList.add('selected');
+    });
+  });
+  $('#sv-delete')?.addEventListener('click', async () => {
+    if (!confirm('Delete this saving entry?')) return;
+    state.savings = state.savings.filter(x => x.id !== s.id);
+    await dbDel('savings', s.id);
+    closeSheet();
+    toast('Deleted', 'success');
+    render();
+  });
+}
+
+/* ============================================================
+   Year picker
+============================================================ */
+function changeYear() {
+  const years = [];
+  const currentYear = new Date().getFullYear();
+  for (let y = currentYear - 2; y <= currentYear + 5; y++) years.push(y);
+  const body = `
+    <div class="group">
+      ${years.map(y => `
+        <div class="row" data-pickyear="${y}">
+          <div class="row-body">
+            <div class="row-title">${y}${y === state.ui.selectedYear ? ' · Current' : ''}</div>
+          </div>
+          ${y === state.ui.selectedYear ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.5"><path d="M5 12l5 5L20 7" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}
+        </div>
+      `).join('')}
+    </div>
+  `;
+  openSheet({ title: 'Select Year', body, onSave: null });
+  setTimeout(() => {
+    $$('[data-pickyear]').forEach(b => {
+      b.addEventListener('click', () => {
+        const y = parseInt(b.dataset.pickyear, 10);
+        state.ui.selectedYear = y;
+        state.meta.currentYear = y;
+        saveMeta();
+        closeSheet();
+        render();
+      });
+    });
+  }, 50);
+}
+
+/* ============================================================
+   PIN change
+============================================================ */
+function changePIN() {
+  if (!confirm('Set a new PIN? You will need to enter it now.')) return;
+  showLock('set');
+}
+
+/* ============================================================
+   Export / Import
+============================================================ */
+function exportData() {
+  const data = {
+    type: 'budget-control-backup',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    meta: { ...state.meta, pinHash: state.meta.pinHash }, // include pin hash so backup is portable
+    items: state.items,
+    savings: state.savings,
+  };
+  const json = JSON.stringify(data, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const stamp = new Date().toISOString().slice(0,10);
+  a.href = url;
+  a.download = `budget-backup-${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast('Backup downloaded', 'success');
+}
+
+function importData() {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = 'application/json,.json';
+  inp.addEventListener('change', async () => {
+    const file = inp.files[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      if (data.type !== 'budget-control-backup') {
+        toast('Not a valid backup file', 'error');
+        return;
+      }
+      if (!confirm(`Import backup from ${data.exportedAt?.slice(0,10) || 'unknown date'}? This will REPLACE all current data.`)) return;
+      // clear and replace
+      await dbClear('items');
+      await dbClear('savings');
+      state.items = data.items || [];
+      state.savings = data.savings || [];
+      for (const it of state.items) await dbSet('items', it);
+      for (const s of state.savings) await dbSet('savings', s);
+      if (data.meta) {
+        state.meta = { ...state.meta, ...data.meta };
+        await saveMeta();
+        state.ui.selectedYear = state.meta.currentYear;
+      }
+      toast('Backup imported ✓', 'success');
+      render();
+    } catch (e) {
+      console.error(e);
+      toast('Import failed: ' + e.message, 'error');
+    }
+  });
+  inp.click();
+}
+
+/* ============================================================
+   Wipe
+============================================================ */
+async function wipeData() {
+  if (!confirm('Erase ALL data and reset the app? This cannot be undone. Make sure you have a backup.')) return;
+  if (!confirm('Are you absolutely sure?')) return;
+  await dbClear('items');
+  await dbClear('savings');
+  await dbDel('meta', 'config');
+  state.items = [];
+  state.savings = [];
+  state.meta = { version: 1, currentYear: new Date().getFullYear(), pinHash: null, currency: 'THB' };
+  toast('All data erased', 'success');
+  showLock('set');
+}
+
+/* ============================================================
+   Helpers
+============================================================ */
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+}
+function escapeAttr(s) { return escapeHtml(s); }
+
+/* ============================================================
+   Init
+============================================================ */
+async function init() {
+  await loadState();
+  // Register service worker (only when served from http(s))
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    try { await navigator.serviceWorker.register('sw.js'); } catch (e) { console.warn('SW failed', e); }
+  }
+  if (!state.meta.pinHash) {
+    showLock('set');
+  } else {
+    showLock();
+  }
+}
+
+init();
+</script>
+</body>
+</html>
